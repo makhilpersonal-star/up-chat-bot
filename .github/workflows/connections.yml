@@ -1,0 +1,37 @@
+name: Streamlit Keep Alive
+
+on:
+  schedule:
+    # GitHub's scheduler is best-effort: runs at minute 0 are often delayed
+    # for hours or dropped. Use an off-peak minute and ask for every 2 hours
+    # so enough runs get through before Streamlit's 12-hour sleep timer.
+    # For guaranteed timing, trigger workflow_dispatch from an external cron.
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+
+jobs:
+  visit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: .github/scripts/requirements.txt
+
+      # No "playwright install" needed: the script uses the runner's preinstalled Chrome
+      - name: Install Playwright
+        run: pip install -r .github/scripts/requirements.txt
+
+      - name: Visit app in a headless browser
+        run: python .github/scripts/keep_alive.py
+
+      - name: Upload screenshot on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: keep-alive-failure
+          path: keep_alive_failure.png
